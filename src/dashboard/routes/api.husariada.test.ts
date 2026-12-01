@@ -236,6 +236,22 @@ describe('eventy', () => {
         expect((await api('GET', `/husariada/events/${eventId}`)).body.standings).toEqual([]);
     });
 
+    it('zapisuje tabele nagrod punktowych i odrzuca bledna', async () => {
+        await markBotOnline();
+        const quiz = await createQuiz();
+        await addQuestion(quiz.id);
+
+        const invalid = await api('POST', '/husariada/events', { quizId: quiz.id, rewards: { table: [-5] } });
+        expect(invalid.status).toBe(400);
+
+        const started = await api('POST', '/husariada/events', { quizId: quiz.id, rewards: { table: [20, 10], participation: 2 } });
+        expect(started.status, JSON.stringify(started.body)).toBe(201);
+        expect(started.body.event.rewardConfig).toEqual({ table: [20, 10], participation: 2 });
+
+        const state = await api('GET', '/husariada/state');
+        expect(state.body.defaultRewards.table).toEqual([10, 6, 3]);
+    });
+
     it('nie przyjmuje polecen dla zakonczonego eventu', async () => {
         const result = await api('POST', '/husariada/events/0f8fad5b-d9cb-469f-a165-70867728950e/commands', { type: 'stop' });
         expect(result.status).toBe(409);

@@ -191,3 +191,56 @@ describe('meta', () => {
         expect(await store.getMeta('lobby_message_id')).toBeNull();
     });
 });
+
+describe('nagrody punktowe eventu', () => {
+    it('zapisuje tabele nagrod i znacznik przyznania punktow', async () => {
+        const { quiz, questions } = await quizWithQuestions(1);
+        const event = await store.createEvent({
+            quizId: quiz.id, startedBy: ADMIN, settings: DEFAULT_SETTINGS, questionIds: [questions[0].id],
+            rewardConfig: { table: [15, 5], participation: 1 },
+        });
+
+        expect(event.rewardConfig).toEqual({ table: [15, 5], participation: 1 });
+        expect(event.pointsAwardedAt).toBeNull();
+        expect((await store.updateEvent(event.id, { pointsAwardedAt: 123 }))?.pointsAwardedAt).toBe(123);
+    });
+
+    it('bez tabeli nagrod zostawia null (domyslna z rejestru gier)', async () => {
+        const { quiz, questions } = await quizWithQuestions(1);
+        const event = await store.createEvent({ quizId: quiz.id, startedBy: ADMIN, settings: DEFAULT_SETTINGS, questionIds: [questions[0].id] });
+        expect(event.rewardConfig).toBeNull();
+    });
+
+    it('dokłada nowe kolumny do starej bazy', async () => {
+        const { mkdtemp, rm } = await import('node:fs/promises');
+        const { tmpdir } = await import('node:os');
+        const { join } = await import('node:path');
+        const sqlite3 = (await import('sqlite3')).default;
+        const { open } = await import('sqlite');
+        const dir = await mkdtemp(join(tmpdir(), 'husariada-migration-'));
+        const file = join(dir, 'old.sqlite');
+        try {
+            const legacy = await open({ filename: file, driver: sqlite3.Database });
+            await legacy.exec(`CREATE TABLE events (
+                id TEXT PRIMARY KEY, quiz_id TEXT NOT NULL, quiz_title TEXT NOT NULL, status TEXT NOT NULL, phase TEXT NOT NULL,
+                current_index INTEGER NOT NULL, question_count INTEGER NOT NULL, settings_json TEXT NOT NULL, started_by TEXT NOT NULL,
+                created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER, question_started_at INTEGER,
+                question_deadline_at INTEGER, question_message_id TEXT, pause_requested INTEGER NOT NULL DEFAULT 0)`);
+            await legacy.close();
+
+            const migrated = await createHusariadaStore(file);
+            const { quiz, questions } = await (async () => {
+                const created = await migrated.createQuiz({ title: 'Q', description: '', createdBy: ADMIN });
+                const question = await migrated.createQuestion(created.id, questionInput());
+                return { quiz: created, questions: [question] };
+            })();
+            const event = await migrated.createEvent({
+                quizId: quiz.id, startedBy: ADMIN, settings: DEFAULT_SETTINGS, questionIds: [questions[0].id], rewardConfig: { table: [3] },
+            });
+            expect(event.rewardConfig?.table).toEqual([3]);
+            await migrated.close();
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    });
+});

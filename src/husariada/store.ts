@@ -3,7 +3,9 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sqlite3 from 'sqlite3';
 import { open, type Database } from 'sqlite';
+import type { RewardConfig } from '../points/rewards.js';
 import {
+    EVENT_COLUMN_MIGRATIONS,
     EVENT_PATCH_COLUMNS,
     SCHEMA_SQL,
     normalizeSettings,
@@ -68,6 +70,18 @@ export interface CreateEventInput {
     settings: HusariadaSettings;
     /** Pytania w kolejnosci gry (podzbior pytan quizu). */
     questionIds: readonly string[];
+    /** Nagrody punktowe za miejsca; brak = domyslne z rejestru gier. */
+    rewardConfig?: RewardConfig | null;
+}
+
+async function migrateEventColumns(db: Database): Promise<void> {
+    const columns = await db.all<{ name: string }[]>('PRAGMA table_info(events)');
+    const existing = new Set(columns.map((column) => column.name));
+    for (const migration of EVENT_COLUMN_MIGRATIONS) {
+        if (!existing.has(migration.name)) {
+            await db.exec(migration.sql);
+        }
+    }
 }
 
 export interface HusariadaStore {
@@ -127,6 +141,7 @@ export async function createHusariadaStore(filePath: string): Promise<HusariadaS
     await db.exec('PRAGMA journal_mode = WAL;');
     await db.exec('PRAGMA foreign_keys = ON;');
     await db.exec(SCHEMA_SQL);
+    await migrateEventColumns(db);
 
     let writeQueue: Promise<unknown> = Promise.resolve();
     function enqueueWrite<T>(operation: () => Promise<T>): Promise<T> {
@@ -337,9 +352,10 @@ export async function createHusariadaStore(filePath: string): Promise<HusariadaS
                 const id = randomUUID();
                 const now = Date.now();
                 await db.run(
-                    `INSERT INTO events (id, quiz_id, quiz_title, status, phase, current_index, question_count, settings_json, started_by, created_at)
-                     VALUES (?, ?, ?, 'pending', 'waiting', -1, ?, ?, ?, ?)`,
+                    `INSERT INTO events (id, quiz_id, quiz_title, status, phase, current_index, question_count, settings_json, started_by, created_at, reward_json)
+                     VALUES (?, ?, ?, 'pending', 'waiting', -1, ?, ?, ?, ?, ?)`,
                     id, quiz.id, quiz.title, questions.length, JSON.stringify(normalizeSettings(input.settings)), input.startedBy, now,
+                    input.rewardConfig ? JSON.stringify(input.rewardConfig) : null,
                 );
                 for (const [index, question] of questions.entries()) {
                     await db.run(

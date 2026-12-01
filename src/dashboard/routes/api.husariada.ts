@@ -8,6 +8,9 @@ import { TaskAttachmentValidationError } from '../../tasks/attachments.js';
 import { getHusariadaStore, HusariadaConflictError, type HusariadaStore } from '../../husariada/store.js';
 import { removeQuestionImages, resolveQuestionImagePath, storeQuestionImage } from '../../husariada/images.js';
 import { getHusariadaChannelId } from '../../husariada/runtime-config.js';
+import { HUSARIADA_GAME_ID } from '../../husariada/points.js';
+import { getEventGame } from '../../events/game-registry.js';
+import { MAX_REWARD_PLACES, MAX_REWARD_POINTS, rewardTableSchema } from '../../points/rewards.js';
 import {
     ANSWER_MAX_LENGTH,
     MAX_QUESTIONS_PER_QUIZ,
@@ -88,6 +91,11 @@ const startEventSchema = z.strictObject({
     quizId: z.string().regex(UUID_PATTERN, 'Wybierz quiz.'),
     shuffle: z.boolean().default(false),
     questionCount: z.number().int().min(1).max(MAX_QUESTIONS_PER_QUIZ).nullable().default(null),
+    /** Nagrody punktowe za miejsca; null = domyslne z rejestru gier. */
+    rewards: z.strictObject({
+        table: rewardTableSchema,
+        participation: z.number().int().min(0).max(MAX_REWARD_POINTS).default(0),
+    }).nullable().default(null),
 });
 
 const commandSchema = z.strictObject({
@@ -206,6 +214,8 @@ function serializeEvent(event: HusariadaEvent | null) {
         finishedAt: event.finishedAt,
         questionDeadlineAt: event.questionDeadlineAt,
         pauseRequested: event.pauseRequested,
+        rewardConfig: event.rewardConfig,
+        pointsAwardedAt: event.pointsAwardedAt,
     };
 }
 
@@ -232,7 +242,13 @@ husariadaRouter.get('/husariada/state', async (req, res) => {
             players: standings.length,
             standings: standings.slice(0, STATE_STANDINGS_LIMIT),
             recentCommands: commands,
-            limits: { bounds: SETTINGS_BOUNDS, maxQuestions: MAX_QUESTIONS_PER_QUIZ },
+            limits: {
+                bounds: SETTINGS_BOUNDS,
+                maxQuestions: MAX_QUESTIONS_PER_QUIZ,
+                maxRewardPlaces: MAX_REWARD_PLACES,
+                maxRewardPoints: MAX_REWARD_POINTS,
+            },
+            defaultRewards: getEventGame(HUSARIADA_GAME_ID)?.defaultRewardConfig ?? null,
         });
     } catch (error) {
         respondError(req, res, error, 'HUSARIADA_STATE_FAILED', 'Nie udalo sie pobrac stanu Husariady.');
@@ -446,6 +462,7 @@ husariadaRouter.post('/husariada/events', async (req, res) => {
             startedBy: actorId(req),
             settings: await store.getSettings(),
             questionIds,
+            rewardConfig: input.rewards,
         });
         await store.enqueueCommand('start', event.id, actorId(req));
         husariadaLogger.info('HUSARIADA_EVENT_CREATED', 'Uruchomiono event Husariady.', {

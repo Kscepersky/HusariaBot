@@ -1,5 +1,15 @@
 import type { FastestAnswer } from './embeds.js';
 import type { EventQuestion, HusariadaEvent, HusariadaSettings, Standing } from './types.js';
+import type { PlacementReward } from '../points/rewards.js';
+
+/**
+ * Przyznaje punkty eventowe za zakonczony event; zwraca przyznane nagrody (do pokazania w wynikach).
+ * Wstrzykiwane do silnika, zeby testy nie potrzebowaly bazy punktow.
+ */
+export type HusariadaRewardsHook = (
+    event: HusariadaEvent,
+    standings: readonly Standing[],
+) => Promise<readonly PlacementReward[]>;
 
 /** Granica miedzy silnikiem gry a Discordem - w testach podmieniana na fake. */
 export interface HusariadaChannelPort {
@@ -16,7 +26,12 @@ export interface HusariadaChannelPort {
     sendLeaderboard(event: HusariadaEvent, standings: readonly Standing[], nextAt: number): Promise<void>;
     sendPaused(reason: string): Promise<void>;
     sendResumed(nextAt: number): Promise<void>;
-    sendResults(event: HusariadaEvent, standings: readonly Standing[], cancelled: boolean): Promise<void>;
+    sendResults(
+        event: HusariadaEvent,
+        standings: readonly Standing[],
+        cancelled: boolean,
+        rewards: readonly PlacementReward[],
+    ): Promise<void>;
 }
 
 export interface SentQuestion {

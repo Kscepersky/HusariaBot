@@ -162,6 +162,56 @@ describe('pelna rozgrywka', () => {
     });
 });
 
+describe('punkty eventowe', () => {
+    async function playOneQuestion() {
+        const event = await startEvent(1, { ...SETTINGS, leaderboardEvery: 0 });
+        await advance(2_000);
+        await answer(event.id, ALA, 0, 1, 500);
+        await advance(15_000 + ANSWER_GRACE_MS);
+        await advance(2_000);
+        return event;
+    }
+
+    it('przyznaje punkty po zakonczeniu i pokazuje je w wynikach', async () => {
+        const rewards = [{ userId: ALA, place: 1, amount: 10 }];
+        const hook = vi.fn(async () => rewards);
+        engine = new HusariadaEngine(store, port as unknown as HusariadaChannelPort, undefined, undefined, hook);
+
+        const event = await playOneQuestion();
+
+        expect(hook).toHaveBeenCalledTimes(1);
+        const [awardedEvent, standings] = hook.mock.calls[0] as unknown as [{ id: string }, { userId: string }[]];
+        expect(awardedEvent.id).toBe(event.id);
+        expect(standings[0].userId).toBe(ALA);
+        expect(port.sendResults.mock.calls[0][3]).toEqual(rewards);
+        expect((await store.getEvent(event.id))?.pointsAwardedAt).toEqual(expect.any(Number));
+    });
+
+    it('nie przyznaje punktow za anulowany event', async () => {
+        const hook = vi.fn(async () => []);
+        engine = new HusariadaEngine(store, port as unknown as HusariadaChannelPort, undefined, undefined, hook);
+        const event = await startEvent(2);
+        await advance(2_000);
+        await command('stop', event.id);
+
+        expect(hook).not.toHaveBeenCalled();
+        expect((await store.getEvent(event.id))?.pointsAwardedAt).toBeNull();
+    });
+
+    it('blad zapisu punktow nie blokuje wynikow', async () => {
+        const hook = vi.fn(async () => {
+            throw new Error('baza punktow niedostepna');
+        });
+        engine = new HusariadaEngine(store, port as unknown as HusariadaChannelPort, undefined, undefined, hook);
+
+        const event = await playOneQuestion();
+
+        expect(port.sendResults).toHaveBeenCalledTimes(1);
+        expect(port.sendResults.mock.calls[0][3]).toEqual([]);
+        expect((await store.getEvent(event.id))?.pointsAwardedAt).toBeNull();
+    });
+});
+
 describe('sterowanie z dashboardu', () => {
     it('pauza dziala po biezacym pytaniu, wznowienie kontynuuje', async () => {
         const event = await startEvent(2, { ...SETTINGS, leaderboardEvery: 0 });
@@ -202,7 +252,7 @@ describe('sterowanie z dashboardu', () => {
         await command('stop', event.id);
 
         expect(port.revealQuestion).toHaveBeenCalledTimes(1);
-        expect(port.sendResults).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }), expect.any(Array), true);
+        expect(port.sendResults).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }), expect.any(Array), true, []);
         expect((await store.getEvent(event.id))?.status).toBe('cancelled');
         await advance(60_000);
         expect(port.sendQuestion).toHaveBeenCalledTimes(1);

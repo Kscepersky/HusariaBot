@@ -16,6 +16,7 @@ import {
     type QuestionImage,
     type Quiz,
 } from './types.js';
+import { rewardConfigSchema, type RewardConfig } from '../points/rewards.js';
 
 /** Schemat bazy i mapowanie wierszy SQLite na typy domenowe. */
 
@@ -61,7 +62,9 @@ export const SCHEMA_SQL = `
         question_started_at INTEGER,
         question_deadline_at INTEGER,
         question_message_id TEXT,
-        pause_requested INTEGER NOT NULL DEFAULT 0
+        pause_requested INTEGER NOT NULL DEFAULT 0,
+        reward_json TEXT,
+        points_awarded_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS events_status_idx ON events(status);
     CREATE TABLE IF NOT EXISTS event_questions (
@@ -149,7 +152,15 @@ export interface EventRow {
     question_deadline_at: number | null;
     question_message_id: string | null;
     pause_requested: number;
+    reward_json: string | null;
+    points_awarded_at: number | null;
 }
+
+/** Kolumny dodane po pierwszym wdrozeniu - dokladane przez ALTER TABLE w istniejacych bazach. */
+export const EVENT_COLUMN_MIGRATIONS: readonly { name: string; sql: string }[] = [
+    { name: 'reward_json', sql: 'ALTER TABLE events ADD COLUMN reward_json TEXT' },
+    { name: 'points_awarded_at', sql: 'ALTER TABLE events ADD COLUMN points_awarded_at INTEGER' },
+];
 
 export interface EventQuestionRow {
     idx: number;
@@ -199,6 +210,16 @@ export function normalizeSettings(raw: Partial<Record<keyof HusariadaSettings, u
     return Object.fromEntries(
         keys.map((key) => [key, raw[key] === undefined ? DEFAULT_SETTINGS[key] : clampSetting(key, raw[key])]),
     ) as unknown as HusariadaSettings;
+}
+
+function parseRewardConfig(json: string | null): RewardConfig | null {
+    if (!json) return null;
+    try {
+        const parsed = rewardConfigSchema.safeParse(JSON.parse(json));
+        return parsed.success ? parsed.data : null;
+    } catch {
+        return null;
+    }
 }
 
 function parseSettings(json: string): HusariadaSettings {
@@ -273,6 +294,8 @@ export function rowToEvent(row: EventRow): HusariadaEvent {
         questionDeadlineAt: row.question_deadline_at,
         questionMessageId: row.question_message_id,
         pauseRequested: row.pause_requested === 1,
+        rewardConfig: parseRewardConfig(row.reward_json ?? null),
+        pointsAwardedAt: row.points_awarded_at ?? null,
     };
 }
 
@@ -300,4 +323,5 @@ export const EVENT_PATCH_COLUMNS = {
     questionDeadlineAt: 'question_deadline_at',
     questionMessageId: 'question_message_id',
     pauseRequested: 'pause_requested',
+    pointsAwardedAt: 'points_awarded_at',
 } as const;

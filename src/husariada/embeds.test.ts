@@ -35,6 +35,8 @@ const event: HusariadaEvent = {
     questionDeadlineAt: null,
     questionMessageId: null,
     pauseRequested: false,
+    rewardConfig: null,
+    pointsAwardedAt: null,
 };
 
 const question: EventQuestion = {
@@ -137,6 +139,17 @@ describe('ranking i wyniki', () => {
         expect(embeds.length).toBeGreaterThan(1);
         expect(embeds.every((embed) => (embed.toJSON().description ?? '').length <= 4096)).toBe(true);
         expect(embeds[0].toJSON().description).toContain('przedwcześnie');
+    });
+
+    it('pokazuje przyznane punkty eventowe przy zwyciezcy i w wynikach', () => {
+        const rewards = [{ userId: '7', place: 1, amount: 10 }, { userId: '8', place: 2, amount: 6 }];
+        const winner = buildWinnerEmbed({ event, winner: standing(1, '7', 1500), cancelled: false, rewards }).toJSON();
+        expect(winner.description).toContain('+10 pkt eventowych');
+
+        const [results] = buildResultsEmbeds({ event, standings: [standing(1, '7', 1500), standing(2, '8', 900), standing(3, '9', 0)], cancelled: false, rewards });
+        const description = results.toJSON().description ?? '';
+        expect(description).toContain('+6 pkt eventowych');
+        expect(description.split('\n').find((line) => line.includes('<@9>'))).not.toContain('eventowych');
     });
 
     it('lobby informuje o braku eventu', () => {

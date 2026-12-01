@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { HusariaColors } from '../utils/husaria-theme.js';
 import { ANSWER_COUNT, type EventQuestion, type HusariadaEvent, type HusariadaSettings, type Standing } from './types.js';
+import type { PlacementReward } from '../points/rewards.js';
 
 /** Czyste buildery embedow i przyciskow Husariady (bez wywolan Discorda). */
 
@@ -182,9 +183,17 @@ export function buildRevealEmbed(input: {
     return embed;
 }
 
-function standingLine(entry: Standing, questionCount: number): string {
+function rewardSuffix(amount: number | undefined): string {
+    return amount ? ` · 🎖️ **+${amount} pkt eventowych**` : '';
+}
+
+function rewardsByUser(rewards: readonly PlacementReward[] | undefined): Map<string, number> {
+    return new Map((rewards ?? []).map((reward) => [reward.userId, reward.amount]));
+}
+
+function standingLine(entry: Standing, questionCount: number, reward?: number): string {
     const medal = entry.place <= MEDALS.length ? MEDALS[entry.place - 1] : `\`#${entry.place}\``;
-    return `${medal} <@${entry.userId}> — **${entry.points} pkt** · ✅ ${entry.correctCount}/${questionCount}`;
+    return `${medal} <@${entry.userId}> — **${entry.points} pkt** · ✅ ${entry.correctCount}/${questionCount}${rewardSuffix(reward)}`;
 }
 
 export function buildLeaderboardEmbed(input: {
@@ -225,6 +234,7 @@ export function buildWinnerEmbed(input: {
     winner: Standing | null;
     cancelled: boolean;
     imageUrl?: string | null;
+    rewards?: readonly PlacementReward[];
 }): EmbedBuilder {
     const embed = new EmbedBuilder().setColor(HusariaColors.GOLD);
     const header = `# 🏆 Koniec Husariady!\n## ${input.event.quizTitle}`;
@@ -234,7 +244,8 @@ export function buildWinnerEmbed(input: {
     const { winner } = input;
     embed.setDescription(
         `${header}\n\n### Zwycięzca: <@${winner.userId}>\n`
-        + `🏅 **${winner.points} pkt** · ✅ ${winner.correctCount}/${input.event.questionCount} poprawnych\n\n`
+        + `🏅 **${winner.points} pkt** · ✅ ${winner.correctCount}/${input.event.questionCount} poprawnych`
+        + `${rewardSuffix(rewardsByUser(input.rewards).get(winner.userId))}\n\n`
         + 'Gratulacje! 🎉',
     );
     if (winner.avatarUrl) {
@@ -247,8 +258,14 @@ export function buildWinnerEmbed(input: {
 }
 
 /** Pelna lista uczestnikow, podzielona na embedy mieszczace sie w limicie opisu. */
-export function buildResultsEmbeds(input: { event: HusariadaEvent; standings: readonly Standing[]; cancelled: boolean }): EmbedBuilder[] {
-    const lines = input.standings.map((entry) => standingLine(entry, input.event.questionCount));
+export function buildResultsEmbeds(input: {
+    event: HusariadaEvent;
+    standings: readonly Standing[];
+    cancelled: boolean;
+    rewards?: readonly PlacementReward[];
+}): EmbedBuilder[] {
+    const rewards = rewardsByUser(input.rewards);
+    const lines = input.standings.map((entry) => standingLine(entry, input.event.questionCount, rewards.get(entry.userId)));
     const note = input.cancelled ? '\n⚠️ Event zakończony przedwcześnie przez administrację.' : '';
     const chunks: string[][] = [];
     for (let start = 0; start < lines.length; start += RESULTS_LINES_PER_EMBED) {

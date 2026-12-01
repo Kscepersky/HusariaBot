@@ -178,17 +178,17 @@ export function createDiscordChannelPort(client: Client, channelId: string): Hus
             await (await getChannel()).send({ embeds: [buildResumedEmbed(nextAt)] });
         },
 
-        async sendResults(event, standings, cancelled) {
+        async sendResults(event, standings, cancelled, rewards) {
             const channel = await getChannel();
             const podium = await renderPodiumAttachment(event.quizTitle, 'Wyniki końcowe', standings);
             await channel.send({
                 embeds: [buildWinnerEmbed({
-                    event, winner: standings[0] ?? null, cancelled, imageUrl: podium ? `attachment://${PODIUM_FILE_NAME}` : null,
+                    event, winner: standings[0] ?? null, cancelled, rewards, imageUrl: podium ? `attachment://${PODIUM_FILE_NAME}` : null,
                 })],
                 files: podium ? [podium] : [],
             });
             // Jeden embed na wiadomosc - limit 6000 znakow na wiadomosc przy dlugiej liscie.
-            for (const embed of buildResultsEmbeds({ event, standings, cancelled })) {
+            for (const embed of buildResultsEmbeds({ event, standings, cancelled, rewards })) {
                 await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
             }
         },

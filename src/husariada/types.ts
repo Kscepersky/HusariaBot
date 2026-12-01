@@ -1,5 +1,7 @@
 /** Wspolne typy Husariady (quiz w stylu Kahoot) - uzywane przez bota i dashboard. */
 
+import type { RewardConfig } from '../points/rewards.js';
+
 export const ANSWER_COUNT = 4;
 export const QUIZ_TITLE_MAX_LENGTH = 100;
 export const QUIZ_DESCRIPTION_MAX_LENGTH = 500;
@@ -128,11 +130,15 @@ export interface HusariadaEvent {
     questionDeadlineAt: number | null;
     questionMessageId: string | null;
     pauseRequested: boolean;
+    /** Tabela nagrod punktowych ustawiona przy starcie; null = domyslna z rejestru gier. */
+    rewardConfig: RewardConfig | null;
+    /** Kiedy przyznano punkty eventowe (null = jeszcze nie). */
+    pointsAwardedAt: number | null;
 }
 
 export type EventPatch = Partial<Pick<HusariadaEvent,
     'status' | 'phase' | 'currentIndex' | 'startedAt' | 'finishedAt' | 'questionStartedAt'
-    | 'questionDeadlineAt' | 'questionMessageId' | 'pauseRequested'>>;
+    | 'questionDeadlineAt' | 'questionMessageId' | 'pauseRequested' | 'pointsAwardedAt'>>;
 
 export interface AnswerRecord {
     eventId: string;

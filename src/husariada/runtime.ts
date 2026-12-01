@@ -6,6 +6,7 @@ import { answerLabel, isAnswerCustomId, parseAnswerCustomId } from './embeds.js'
 import { HusariadaEngine } from './engine.js';
 import type { AnswerOutcome } from './engine-types.js';
 import { getHusariadaStore } from './store.js';
+import { createHusariadaRewardsHook } from './points.js';
 
 /** Uruchomienie Husariady w procesie bota: silnik, polling polecen z dashboardu, heartbeat. */
 
@@ -30,7 +31,19 @@ export function startHusariadaRuntime(client: Client): () => void {
     void (async () => {
         const store = await getHusariadaStore();
         if (stopped) return;
-        const instance = new HusariadaEngine(store, createDiscordChannelPort(client, channelId));
+        const rewardsHook = createHusariadaRewardsHook({
+            resolveGuildId: async () => {
+                const channel = await client.channels.fetch(channelId);
+                return channel && 'guildId' in channel ? channel.guildId : null;
+            },
+        });
+        const instance = new HusariadaEngine(
+            store,
+            createDiscordChannelPort(client, channelId),
+            undefined,
+            undefined,
+            rewardsHook,
+        );
         engine = instance;
         await instance.recover();
 

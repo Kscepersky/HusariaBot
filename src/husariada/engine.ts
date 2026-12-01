@@ -7,10 +7,12 @@ import {
     type AnswerOutcome,
     type EngineClock,
     type HusariadaChannelPort,
+    type HusariadaRewardsHook,
     type SentQuestion,
 } from './engine-types.js';
+import type { PlacementReward } from '../points/rewards.js';
 import type { FastestAnswer } from './embeds.js';
-import type { EventQuestion, HusariadaCommand, HusariadaEvent } from './types.js';
+import type { EventQuestion, HusariadaCommand, HusariadaEvent, Standing } from './types.js';
 
 /**
  * Silnik Husariady (dziala w procesie bota). Wszystkie przejscia stanu ida przez jedna
@@ -63,6 +65,7 @@ export class HusariadaEngine {
         private readonly port: HusariadaChannelPort,
         private readonly clock: EngineClock = systemClock,
         private readonly logger: Logger = createLogger('husariada:engine'),
+        private readonly awardRewards: HusariadaRewardsHook | null = null,
     ) {}
 
     /** Czeka, az kolejka przejsc stanu sie oprozni (testy, wylaczanie). */
@@ -438,11 +441,25 @@ export class HusariadaEngine {
         });
         if (!finished) return;
         const standings = await this.store.getStandings(eventId);
+        const rewards = cancelled ? [] : await this.grantRewards(finished, standings);
         // Kanal po evencie: tylko wyniki tej edycji i lobby - pytania, rankingi itd. znikaja.
         await this.safely('HUSARIADA_CLEAR_FAILED', () => this.port.clearChannel());
         await this.store.setMeta('lobby_message_id', null);
-        await this.safely('HUSARIADA_RESULTS_FAILED', () => this.port.sendResults(finished, standings, cancelled));
+        await this.safely('HUSARIADA_RESULTS_FAILED', () => this.port.sendResults(finished, standings, cancelled, rewards));
         await this.refreshLobby();
+    }
+
+    /** Punkty eventowe za miejsca. Blad nie blokuje wynikow - przyznawanie jest idempotentne i mozna je ponowic. */
+    private async grantRewards(event: HusariadaEvent, standings: readonly Standing[]): Promise<readonly PlacementReward[]> {
+        if (!this.awardRewards) return [];
+        try {
+            const rewards = await this.awardRewards(event, standings);
+            await this.store.updateEvent(event.id, { pointsAwardedAt: this.clock.now() });
+            return rewards;
+        } catch (error) {
+            this.logger.error('HUSARIADA_POINTS_FAILED', 'Nie udało się przyznać punktów eventowych', { eventId: event.id }, error);
+            return [];
+        }
     }
 
     private async refreshLobby(): Promise<void> {
