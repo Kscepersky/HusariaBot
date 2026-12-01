@@ -42,6 +42,7 @@ import { statsRouter } from './api.stats.js';
 import { permissionsRouter } from './api.permissions.js';
 import { tasksRouter } from './api.tasks.js';
 import { husariadaRouter } from './api.husariada.js';
+import { pointsRouter } from './api.points.js';
 import { publishDashboardPost } from '../publish-flow.js';
 import {
     normalizeTrimmedString,
@@ -1233,3 +1234,4 @@ apiRouter.use(economyRouter);
 apiRouter.use(permissionsRouter);
 apiRouter.use(tasksRouter);
 apiRouter.use(husariadaRouter);
+apiRouter.use(pointsRouter);
