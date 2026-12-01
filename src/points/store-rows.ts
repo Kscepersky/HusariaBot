@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS points_seasons (
     status TEXT NOT NULL CHECK (status IN ('active', 'closed')),
     started_at INTEGER NOT NULL,
     ended_at INTEGER,
-    created_by TEXT
+    created_by TEXT,
+    closed_by TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_points_seasons_one_active
     ON points_seasons (guild_id) WHERE status = 'active';

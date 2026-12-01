@@ -237,6 +237,23 @@
     if (previous && playable.some(function (quiz) { return quiz.id === previous })) select.value = previous
   }
 
+  /** Tabela nagrod z pol formularza; null = domyslne nagrody z serwera. Rzuca przy blednym wpisie. */
+  function readRewards() {
+    var rawTable = byId('hus-start-rewards').value.trim()
+    var rawParticipation = byId('hus-start-participation').value.trim()
+    if (!rawTable && !rawParticipation) return null
+    var defaults = (state && state.defaultRewards) || { table: [10, 6, 3], participation: 0 }
+    var table = rawTable
+      ? rawTable.split(/[\s,;]+/).filter(Boolean).map(function (value) { return Number(value) })
+      : defaults.table
+    var participation = rawParticipation ? Number(rawParticipation) : 0
+    var valid = table.length > 0 && table.concat([participation]).every(function (value) {
+      return Number.isInteger(value) && value >= 0
+    })
+    if (!valid) throw new Error(t('husariada.nagrody_bledne'))
+    return { table: table, participation: participation }
+  }
+
   function startEvent() {
     return withBusy(async function () {
       var rawCount = byId('hus-start-count').value.trim()
@@ -244,6 +261,7 @@
         quizId: byId('hus-start-quiz').value,
         shuffle: byId('hus-start-shuffle').checked,
         questionCount: rawCount ? Number(rawCount) : null,
+        rewards: readRewards(),
       })
       showToast(t('husariada.event_uruchomiony'), 'success')
       await loadState()

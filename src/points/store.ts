@@ -384,7 +384,7 @@ export async function createPointsStore(filePath: string, options: PointsStoreOp
                     guildId, active.id,
                 );
                 await db.run(
-                    "UPDATE points_seasons SET status = 'closed', ended_at = ?, created_by = COALESCE(created_by, ?) WHERE id = ?",
+                    "UPDATE points_seasons SET status = 'closed', ended_at = ?, closed_by = ? WHERE id = ?",
                     now(), actorId, active.id,
                 );
                 const season = await getSeason(guildId, active.id);

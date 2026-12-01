@@ -111,6 +111,28 @@ describe('klucze uzywane w skryptach', () => {
     });
 });
 
+describe('klucze w skryptach wydarzen', () => {
+    it.each(['event-points.js', 'husariada.js'])('kazdy staly klucz t(...) z %s istnieje w obu katalogach', (file) => {
+        const { catalogs } = loadI18n();
+        const source = readFileSync(join(PUBLIC_JS, file), 'utf8');
+        const keys = new Set<string>();
+        for (const match of source.matchAll(/\bt\('([a-zA-Z0-9_.]+)'(?!\s*\+)/g)) {
+            keys.add(match[1]!);
+        }
+        // Klucze wybierane warunkiem: t(sign > 0 ? 'a' : 'b').
+        for (const match of source.matchAll(/\?\s*'([a-zA-Z]+\.[a-zA-Z0-9_.]+)'\s*:\s*'([a-zA-Z]+\.[a-zA-Z0-9_.]+)'/g)) {
+            keys.add(match[1]!);
+            keys.add(match[2]!);
+        }
+
+        expect(keys.size).toBeGreaterThan(5);
+        for (const key of keys) {
+            expect(key in catalogs.pl, `brak ${key} w pl`).toBe(true);
+            expect(key in catalogs.en, `brak ${key} w en`).toBe(true);
+        }
+    });
+});
+
 describe('licznik znakow w edytorze', () => {
     it('ma wszystkie tlumaczenia uzywane w app.js', () => {
         const { catalogs } = loadI18n();

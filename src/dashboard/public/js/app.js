@@ -640,6 +640,10 @@ function switchSection(section) {
     void window.loadHusariadaSection()
   }
 
+  if (section === 'event-points' && typeof window.loadEventPointsSection === 'function') {
+    void window.loadEventPointsSection()
+  }
+
   if (section === 'server-stats') {
     initStatsSectionIfNeeded()
     void loadActiveStatsTab()
