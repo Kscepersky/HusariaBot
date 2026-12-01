@@ -22,6 +22,7 @@ export const DASHBOARD_SECTIONS = [
     'image-library',
     'server-stats',
     'husariada',
+    'event-points',
     'system-logs',
     'session-activity',
     'permissions',

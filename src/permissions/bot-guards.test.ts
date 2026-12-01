@@ -17,6 +17,7 @@ import { usunCoinsyCommand } from '../commands/usun-coinsy.js';
 import { resetujLevelCommand } from '../commands/resetuj-level.js';
 import { resetujCoinsyCommand } from '../commands/resetuj-coinsy.js';
 import { muteCommand } from '../commands/mute.js';
+import { punktyAdminCommand } from '../commands/punkty-admin.js';
 import { buildEconomyResetCustomId, handleEconomyResetButton } from '../economy/admin-reset-buttons.js';
 import {
     handleAdminCloseReasonModalSubmit,
@@ -57,6 +58,7 @@ const PRIVILEGED: Array<[string, Handler, Record<string, unknown>?]> = [
     ['/resetuj-level', resetujLevelCommand.execute as Handler],
     ['/resetuj-coinsy', resetujCoinsyCommand.execute as Handler],
     ['/mute', muteCommand.execute as Handler],
+    ['/punkty-admin', punktyAdminCommand.execute as Handler],
     ['przycisk resetu ekonomii (potwierdz)', handleEconomyResetButton as Handler, { customId: buildEconomyResetCustomId('coins', 'confirm', VICTIM) }],
     ['przycisk zamkniecia ticketu (admin)', handleAdminCloseTicketButton as Handler, { customId: TICKET_CLOSE_ADMIN_BUTTON_ID }],
     ['potwierdzenie zamkniecia ticketu (admin)', handleAdminCloseTicketConfirm as Handler, { customId: TICKET_CLOSE_ADMIN_CONFIRM_ID }],

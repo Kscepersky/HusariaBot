@@ -27,6 +27,10 @@ import { pknCommand } from './commands/pkn.js';
 import { pknrankingCommand } from './commands/pknranking.js';
 import { kkCommand } from './commands/kk.js';
 import { kkrankingCommand } from './commands/kkranking.js';
+import { punktyCommand } from './commands/punkty.js';
+import { rankingPunktowCommand } from './commands/ranking-punktow.js';
+import { punktyAdminCommand } from './commands/punkty-admin.js';
+import { handlePointsLeaderboardButton } from './points/leaderboard-buttons.js';
 import { rrCommand } from './commands/rr.js';
 import { muteCommand } from './commands/mute.js';
 import {
@@ -155,6 +159,9 @@ client.commands.set(pknCommand.data.name, pknCommand);
 client.commands.set(pknrankingCommand.data.name, pknrankingCommand);
 client.commands.set(kkCommand.data.name, kkCommand);
 client.commands.set(kkrankingCommand.data.name, kkrankingCommand);
+client.commands.set(punktyCommand.data.name, punktyCommand);
+client.commands.set(rankingPunktowCommand.data.name, rankingPunktowCommand);
+client.commands.set(punktyAdminCommand.data.name, punktyAdminCommand);
 client.commands.set(rrCommand.data.name, rrCommand);
 client.commands.set(muteCommand.data.name, muteCommand);
 client.commands.set(sklepCommand.data.name, sklepCommand);
@@ -305,6 +312,10 @@ client.on('interactionCreate', async (interaction) => {
             }
 
             if (await handleEconomyLeaderboardButton(interaction)) {
+                return;
+            }
+
+            if (await handlePointsLeaderboardButton(interaction)) {
                 return;
             }
 

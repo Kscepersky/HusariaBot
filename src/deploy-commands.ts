@@ -24,6 +24,9 @@ import { pknCommand } from './commands/pkn.js';
 import { pknrankingCommand } from './commands/pknranking.js';
 import { kkCommand } from './commands/kk.js';
 import { kkrankingCommand } from './commands/kkranking.js';
+import { punktyCommand } from './commands/punkty.js';
+import { rankingPunktowCommand } from './commands/ranking-punktow.js';
+import { punktyAdminCommand } from './commands/punkty-admin.js';
 import { rrCommand } from './commands/rr.js';
 import { muteCommand } from './commands/mute.js';
 import { sklepCommand } from './commands/sklep.js';
@@ -73,6 +76,9 @@ const commands = [
     pknrankingCommand.data.toJSON(),
     kkCommand.data.toJSON(),
     kkrankingCommand.data.toJSON(),
+    punktyCommand.data.toJSON(),
+    rankingPunktowCommand.data.toJSON(),
+    punktyAdminCommand.data.toJSON(),
     rrCommand.data.toJSON(),
     muteCommand.data.toJSON(),
     sklepCommand.data.toJSON(),
